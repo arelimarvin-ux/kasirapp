@@ -13,7 +13,12 @@ import {
 } from 'react-native';
 
 type Props = {
-  onRegister: (name: string, email: string, password: string) => boolean;
+  onRegister: (
+    name: string,
+    email: string,
+    password: string,
+    outlet: string
+  ) => Promise<boolean>;
   onBackToLogin: () => void;
 };
 
@@ -21,6 +26,7 @@ export default function RegisterScreen({ onRegister, onBackToLogin }: Props) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [outlet, setOutlet] = useState('');
   const [focused, setFocused] = useState<string | null>(null);
   const [btnScale] = useState(new Animated.Value(1));
 
@@ -36,7 +42,12 @@ export default function RegisterScreen({ onRegister, onBackToLogin }: Props) {
       Alert.alert('Perhatian', 'Semua field wajib diisi');
       return;
     }
-    onRegister(name.trim(), email.trim(), password.trim());
+    onRegister(
+  name.trim(),
+  email.trim(),
+  password.trim(),
+  outlet.trim()
+);
   };
 
   return (
@@ -90,6 +101,20 @@ export default function RegisterScreen({ onRegister, onBackToLogin }: Props) {
               onBlur={() => setFocused(null)}
             />
           </View>
+
+
+          <View style={[styles.inputContainer, focused === 'outlet' && styles.focused]}>
+  <TextInput
+    style={styles.input}
+    placeholder="Nama Outlet"
+    value={outlet}
+    onChangeText={setOutlet}
+    placeholderTextColor="#9ca3af"
+    onFocus={() => setFocused('outlet')}
+    onBlur={() => setFocused(null)}
+  />
+</View>
+
  <Text style={styles.footerText}>Pastikan data yang anda masukkan adalah benar </Text>
  <br/>
           <Animated.View style={{ transform: [{ scale: btnScale }] }}>
@@ -122,7 +147,7 @@ const styles = StyleSheet.create({
   // ... copy semua styles dari LoginScreen di atas
   container: { flex: 1, backgroundColor: '#f8f9fc' },
   scroll: { flexGrow: 1, padding: 24, paddingTop: 80 },
-  header: { alignItems: 'left', marginBottom: 48 },
+  header: { alignItems: 'flex-start', marginBottom: 48 },
   logo: { fontSize: 44, fontWeight: '800', color: '#1e293b' },
   tagline: { fontSize: 16, color: '#64748b', marginTop: 8 },
   card: {

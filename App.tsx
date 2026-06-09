@@ -3,6 +3,16 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, Platform, Alert } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { auth, db } from './firebase';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
+
+import {
+  ref,
+  set,
+} from 'firebase/database';
 
 import LoginScreen from './auth/LoginScreen';
 import RegisterScreen from './auth/RegisterScreen';
@@ -15,6 +25,8 @@ type UserData = {
   name: string;
   email: string;
   password: string;
+  role?: string;
+  outlet?: string;
   namaToko?: string;
   alamat?: string;
   telepon?: string;
@@ -52,60 +64,95 @@ export default function App() {
     }
   };
 
-  const handleRegister = (name: string, email: string, password: string) => {
+const handleRegister = async (
+  name: string,
+  email: string,
+  password: string,
+  outlet: string
+) => {
+  try {
     const trimmedEmail = email.trim().toLowerCase();
-    if (users[trimmedEmail]) {
-      Alert.alert('Gagal', 'Email sudah terdaftar');
-      return false;
-    }
 
-    const newUser: UserData = {
+    const userCredential = await createUserWithEmailAndPassword(
+      auth,
+      trimmedEmail,
+      password
+    );
+
+    const user = userCredential.user;
+
+    await set(ref(db, 'users/' + user.uid), {
       name: name.trim(),
       email: trimmedEmail,
-      password,
+      role: 'operator',
+      outlet: outlet.trim(),
       isProfileComplete: false,
-    };
+      createdAt: new Date().toISOString(),
+    });
 
-    const updatedUsers = { ...users, [trimmedEmail]: newUser };
-    setUsers(updatedUsers);
-    saveUsers(updatedUsers);
+    Alert.alert(
+      'Pendaftaran Berhasil',
+      'Akun berhasil dibuat dan disimpan ke Firebase.'
+    );
 
     setCurrentUserEmail(trimmedEmail);
     setIsLoggedIn(true);
 
+    return true;
+  } catch (error: any) {
     Alert.alert(
-      'Pendaftaran Berhasil',
-      'Akun berhasil dibuat! Silakan lengkapi profil toko Anda.',
-      [{ text: 'OK' }]
+      'Registrasi Gagal',
+      error.message || 'Terjadi kesalahan'
     );
 
-    return true;
-  };
+    return false;
+  }
+};
 
-  const handleLogin = (email: string, password: string) => {
+const handleLogin = async (
+  email: string,
+  password: string
+) => {
+  console.log('handleLogin dipanggil');
+  try {
     const trimmedEmail = email.trim().toLowerCase();
 
-    if (!users[trimmedEmail]) {
-      Alert.alert('Gagal', 'Akun tidak ditemukan. Silakan daftar terlebih dahulu.');
-      return false;
-    }
+    const userCredential = await signInWithEmailAndPassword(
+      auth,
+      trimmedEmail,
+      password
+    );
 
-    if (users[trimmedEmail].password !== password) {
-      Alert.alert('Gagal', 'Password salah');
-      return false;
-    }
+    const firebaseUser: UserData = {
+  name: userCredential.user.email?.split('@')[0] || 'Pengguna',
+  email: trimmedEmail,
+  password: '',
+  isProfileComplete: true,
+};
 
+setUsers({
+  [trimmedEmail]: firebaseUser,
+});
     setCurrentUserEmail(trimmedEmail);
     setIsLoggedIn(true);
 
     Alert.alert(
       'Login Berhasil',
-      `Selamat datang kembali, ${users[trimmedEmail].name}!`,
-      [{ text: 'OK' }]
+      `Selamat datang kembali, ${userCredential.user.email}`
     );
 
     return true;
-  };
+} catch (error: any) {
+  console.error('ERROR LOGIN:', error);
+
+  Alert.alert(
+    'Login Gagal',
+    error.message || 'Email atau password salah'
+  );
+
+  return false;
+}
+};
 
   const handleProfileComplete = (updates: Partial<UserData>) => {
     if (!currentUserEmail) return;
@@ -123,7 +170,13 @@ export default function App() {
     Alert.alert('Sukses', 'Profil toko telah dilengkapi. Selamat datang di beranda!');
   };
 
-  const currentUser = currentUserEmail ? users[currentUserEmail] : null;
+const currentUser = currentUserEmail
+  ? users[currentUserEmail]
+  : {
+      name: 'Pengguna',
+      email: currentUserEmail || '',
+      isProfileComplete: true,
+    };
 
   if (!isLoggedIn) {
     return (

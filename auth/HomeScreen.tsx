@@ -10,11 +10,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import ProductScreen from './ProductScreen';
 import TransactionScreen from './TransactionScreen';
+import ProfilScreen from './ProfilScreen';
 
 type User = {
   name: string;
   email: string;
   namaToko?: string;
+  role?: string;
+  outlet?: string;
 };
 
 type Props = {
@@ -54,12 +57,35 @@ export default function HomeScreen({ user, onLogout }: Props) {
     );
   }
 
+ // ── Render ProductScreen saat tab profil aktif ───────────────────────────
+ if (activeTab === 'profil') {
+  return (
+    <View style={{ flex: 1 }}>
+      <ProfilScreen 
+        user={user}
+        onBack={() => setActiveTab('home')}
+      />
+      <BottomNav activeTab={activeTab} onChange={setActiveTab} onLogout={onLogout} />
+    </View>
+  );
+}
+
   // ── Beranda ──────────────────────────────────────────────────────────────
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
-          <Text style={styles.greeting}>Halo, {user.name}!</Text>
+         <Text style={styles.greeting}>
+  Halo, {user.name}!
+</Text>
+
+<Text style={styles.toko}>
+  🏪 Outlet : {user.outlet || '-'}
+</Text>
+
+<Text style={styles.toko}>
+  👤 Role : {user.role || 'Operator'}
+</Text>
           {user.namaToko && <Text style={styles.toko}>🏪 {user.namaToko}</Text>}
         </View>
 
@@ -147,7 +173,7 @@ function BottomNav({
         <Text style={[styles.navLabel, activeTab === 'produk' && { color: '#6366f1' }]}>Produk</Text>
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.navItem} onPress={() => Alert.alert('Profil')}>
+      <TouchableOpacity style={styles.navItem} onPress={() => onChange('profil')}>
         <Ionicons
           name={activeTab === 'profil' ? 'person' : 'person-outline'}
           size={26}

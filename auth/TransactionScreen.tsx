@@ -16,7 +16,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { db } from '../firebase';
+import { ref, onValue, push, set } from 'firebase/database';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -56,7 +57,7 @@ type Props = {
 
 // ─── Konstanta — sama persis dengan ProductScreen ─────────────────────────────
 
-const PRODUCTS_KEY = '@kasirapp_products';
+
 
 type CategoryDef = {
   label: string;
@@ -121,19 +122,26 @@ export default function TransactionScreen({
   const addBounceMap = useRef<Record<string, Animated.Value>>({}).current;
 
   // ── Load produk dari AsyncStorage ────────────────────────────────────────
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const json = await AsyncStorage.getItem(PRODUCTS_KEY);
-        if (json) setProducts(JSON.parse(json));
-      } catch (e) {
-        console.error('[TransactionScreen] Gagal load produk:', e);
-      } finally {
-        setLoading(false);
-      }
-    };
-    load();
-  }, []);
+ useEffect(() => {
+  const productsRef = ref(db, 'products');
+
+  onValue(productsRef, snapshot => {
+    const data = snapshot.val();
+
+    if (data) {
+      const loadedProducts = Object.keys(data).map(key => ({
+        id: key,
+        ...data[key],
+      }));
+
+      setProducts(loadedProducts);
+    } else {
+      setProducts([]);
+    }
+
+    setLoading(false);
+  });
+}, []);
 
   // ── Hitung total ──────────────────────────────────────────────────────────
   const subtotal   = cart.reduce((s, i) => s + i.product.price * i.qty, 0);
@@ -245,11 +253,52 @@ export default function TransactionScreen({
     }, 250);
   };
 
-  const finishTransaction = () => {
-    setCart([]); setDiskon('0'); setBayar('');
-    setShowReceipt(false); setShowCart(false);
-    Alert.alert('✅ Selesai', 'Transaksi berhasil disimpan!');
-  };
+  const finishTransaction = async () => {
+  try {
+    if (!receipt) return;
+
+    const transactionRef = push(
+      ref(db, 'transactions')
+    );
+
+    await set(transactionRef, {
+      noNota: receipt.noNota,
+      tanggal: receipt.tanggal,
+      jam: receipt.jam,
+      kasir: receipt.kasir,
+      namaToko: receipt.namaToko,
+
+      subtotal: receipt.subtotal,
+      diskon: receipt.diskon,
+      total: receipt.total,
+
+      bayar: receipt.bayar,
+      kembalian: receipt.kembalian,
+
+      items: receipt.items,
+
+      createdAt: new Date().toISOString(),
+    });
+
+    setCart([]);
+    setDiskon('0');
+    setBayar('');
+    setShowReceipt(false);
+    setShowCart(false);
+
+    Alert.alert(
+      'Sukses',
+      'Transaksi berhasil disimpan ke Firebase'
+    );
+  } catch (error) {
+    console.log(error);
+
+    Alert.alert(
+      'Error',
+      'Gagal menyimpan transaksi'
+    );
+  }
+};
 
   // Tombol nominal cepat
   const quickAmounts = [...new Set([

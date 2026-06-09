@@ -13,7 +13,10 @@ import {
 } from 'react-native';
 
 type Props = {
-  onLogin: (email: string, password: string) => { success: boolean };
+  onLogin: (
+    email: string,
+    password: string
+  ) => Promise<boolean>;
   switchToRegister: () => void;
 };
 
@@ -30,13 +33,16 @@ export default function LoginScreen({ onLogin, switchToRegister }: Props) {
     ]).start();
   };
 
-  const handleSubmit = () => {
-    if (!email.trim() || !password.trim()) {
-      alert('Email dan password wajib diisi');
-      return;
-    }
-    onLogin(email.trim(), password.trim());
-  };
+  const handleSubmit = async () => {
+  if (!email.trim() || !password.trim()) {
+    alert('Email dan password wajib diisi');
+    return;
+  }
+
+  console.log('Tombol Masuk ditekan');
+
+  await onLogin(email.trim(), password.trim());
+};
 
   return (
     <KeyboardAvoidingView
@@ -87,10 +93,10 @@ export default function LoginScreen({ onLogin, switchToRegister }: Props) {
           <Animated.View style={{ transform: [{ scale: btnScale }] }}>
             <TouchableOpacity
               style={styles.btnPrimary}
-              onPress={() => {
-                animatePress();
-                handleSubmit();
-              }}
+              onPress={async () => {
+              animatePress();
+             await handleSubmit();
+            }}
               activeOpacity={0.85}
             >
               <Text style={styles.btnText}>Masuk</Text>
@@ -122,7 +128,7 @@ export default function LoginScreen({ onLogin, switchToRegister }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8f9fc' },
   scroll: { flexGrow: 1, padding: 24, paddingTop: 80 },
-  header: { alignItems: 'left', marginBottom: 48 },
+  header: { alignItems: 'flex-start', marginBottom: 48 },
   logo: { fontSize: 44, fontWeight: '800', color: '#1e293b', letterSpacing: -1 },
   tagline: { fontSize: 16, color: '#64748b', marginTop: 8 },
   card: {
